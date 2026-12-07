@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPA Pronunciation</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2127; --muted: #6b7280;
+    --accent: #2563eb; --accent-soft: #dbeafe; --border: #e5e7eb; --ipa: #0f766e; --mw: #9a3412;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111418; --card: #1a1f26; --text: #e6e8eb; --muted: #9aa3ae;
+      --accent: #60a5fa; --accent-soft: #1e3a5f; --border: #2a313a; --ipa: #5eead4; --mw: #fdba74;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; margin-bottom: 16px;
+  }
+  textarea {
+    width: 100%; min-height: 110px; resize: vertical; padding: 12px;
+    font: inherit; font-size: 1.1rem; color: var(--text); background: transparent;
+    border: 1px solid var(--border); border-radius: 8px;
+  }
+  textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 12px; }
+  label { color: var(--muted); font-size: 0.9rem; display: flex; align-items: center; gap: 8px; }
+  select {
+    font: inherit; padding: 6px 8px; border-radius: 6px; color: var(--text);
+    background: var(--card); border: 1px solid var(--border);
+  }
+  button {
+    font: inherit; font-weight: 600; padding: 8px 20px; border: 0; border-radius: 8px;
+    background: var(--accent); color: #fff; cursor: pointer; margin-left: auto;
+  }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  .read-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .read-bar button { margin-left: 0; }
+  .read-bar audio { flex: 1; margin-top: 0; min-width: 0; }
+  .ipa-full { font-size: 1.35rem; color: var(--ipa); word-break: break-word; margin: 0 0 4px; }
+  .mw-full { font-size: 1.15rem; color: var(--mw); word-break: break-word; margin: 0 0 4px; }
+  .tag {
+    display: inline-block; min-width: 2.4em; margin-right: 8px; padding: 0 6px;
+    font-size: 0.7rem; font-weight: 600; vertical-align: middle; text-align: center;
+    border: 1px solid var(--border); border-radius: 4px; color: var(--muted);
+  }
+  .words { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .word {
+    display: flex; flex-direction: column; align-items: center; padding: 6px 12px;
+    border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+    background: transparent; color: var(--text); font-weight: normal; margin: 0;
+  }
+  .word:hover { background: var(--accent-soft); }
+  .word .w { font-size: 1.05rem; }
+  .word .p { font-size: 0.95rem; color: var(--ipa); }
+  .word .m { font-size: 0.9rem; color: var(--mw); }
+  .hint { color: var(--muted); font-size: 0.85rem; margin-top: 12px; }
+  .error { color: #dc2626; }
+  audio { width: 100%; margin-top: 8px; }
+  details { margin-top: 12px; color: var(--muted); font-size: 0.85rem; }
+  .vi { margin: 12px 0 0; font-size: 1.05rem; }
+  .vi.pending { color: var(--muted); font-style: italic; }
+  .seg + .seg { margin-top: 20px; padding-top: 20px; border-top: 1px dashed var(--border); }
+</style>
+</head>
+<body>
+<main>
+  <h1>IPA Pronunciation</h1>
+  <p class="sub">Phiên âm IPA (Cambridge US) và Merriam-Webster, đọc giọng Anh Mỹ (Kokoro-82M), dịch tiếng Việt (Google Translate).</p>
+
+  <div class="card">
+    <textarea id="text" placeholder="Nhập câu tiếng Anh… (Ctrl+Enter để phiên âm & dịch)">The quick brown fox jumps over the lazy dog.</textarea>
+    <div class="controls">
+      <label>Giọng <select id="voice"></select></label>
+      <label>Tốc độ <input id="speed" type="range" min="0.5" max="1.5" step="0.05" value="1">
+        <span id="speedVal">1.00×</span></label>
+      <label title="Gửi câu lên Google Translate để dịch"><input id="doTranslate" type="checkbox" checked> Dịch tiếng Việt</label>
+      <button id="go">Phiên âm &amp; dịch</button>
+    </div>
+  </div>
+
+  <div class="card" id="result" hidden>
+    <div class="read-bar">
+      <button id="read" title="Alt+Enter">🔊 Đọc</button>
+      <audio id="player" controls hidden></audio>
+    </div>
+    <div id="segments"></div>
+    <p class="hint">Bấm “Đọc” (Alt+Enter) để nghe cả đoạn, hoặc bấm vào từng từ để nghe riêng từ đó.</p>
+  </div>
+  <p id="err" class="error"></p>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const player = $("player");
+
+let lastText = "";
+const audioCache = new Map();
+
+async function post(url, body) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    let msg = res.statusText;
+    try { msg = (await res.json()).detail || msg; } catch {}
+    throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+  }
+  return res.json();
+}
+
+async function speak(text) {
+  const voice = $("voice").value, speed = parseFloat($("speed").value);
+  const key = [text, voice, speed].join("|");
+  if (!audioCache.has(key)) audioCache.set(key, (await post("/api/speak", { text, voice, speed })).audio);
+  player.hidden = false;
+  player.src = "data:audio/wav;base64," + audioCache.get(key);
+  player.play();
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function render(data) {
+  const box = $("segments");
+  box.replaceChildren();
+  for (const seg of data.segments) {
+    const s = el("div", "seg");
+    const ws = seg.words.filter(w => w.is_word);
+    const ipaLine = el("p", "ipa-full");
+    ipaLine.append(el("span", "tag", "IPA"), "/" + ws.map(w => w.ipa).join(" ") + "/");
+    const mwLine = el("p", "mw-full");
+    mwLine.append(el("span", "tag", "M-W"), "\\" + ws.map(w => w.mw).join(" ") + "\\");
+    ipaLine.title = "Cambridge Dictionary (US IPA)";
+    mwLine.title = "Merriam-Webster";
+    s.append(ipaLine, mwLine);
+    if ($("doTranslate").checked) {
+      const vi = el("p", "vi pending", "Đang dịch…");
+      vi.dataset.src = seg.text;
+      s.append(vi);
+    }
+    const words = el("div", "words");
+    for (const w of ws) {
+      const b = el("button", "word");
+      b.append(el("span", "w", w.text), el("span", "p", "/" + w.ipa + "/"),
+               el("span", "m", "\\" + w.mw + "\\"));
+      b.onclick = () => speakWord(w.text);
+      words.append(b);
+    }
+    s.append(words);
+    const d = el("details");
+    d.append(el("summary", null, "Phoneme gốc của Kokoro (misaki)"), el("code", null, seg.phonemes));
+    s.append(d);
+    box.append(s);
+  }
+  $("result").hidden = false;
+  translateAll();
+}
+
+async function translateAll() {
+  const nodes = [...document.querySelectorAll(".vi.pending")];
+  if (!nodes.length) return;
+  try {
+    const res = await fetch("/api/translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ texts: nodes.map(n => n.dataset.src) }),
+    });
+    if (!res.ok) {
+      let msg = res.statusText;
+      try { msg = (await res.json()).detail || msg; } catch {}
+      throw new Error(msg);
+    }
+    const { translations } = await res.json();
+    nodes.forEach((n, i) => { n.textContent = "🇻🇳 " + translations[i]; n.classList.remove("pending"); });
+  } catch (e) {
+    nodes.forEach(n => { n.textContent = "Không dịch được: " + e.message; n.classList.remove("pending"); });
+  }
+}
+
+async function speakWord(word) {
+  $("err").textContent = "";
+  try { await speak(word); } catch (e) { $("err").textContent = e.message; }
+}
+
+async function readAll() {
+  if (!lastText || $("read").disabled) return;
+  $("read").disabled = true; $("read").textContent = "Đang tạo giọng…"; $("err").textContent = "";
+  try { await speak(lastText); }
+  catch (e) { $("err").textContent = e.message; }
+  finally { $("read").disabled = false; $("read").textContent = "🔊 Đọc"; }
+}
+
+async function go() {
+  const text = $("text").value.trim();
+  if (!text) return;
+  $("go").disabled = true; $("go").textContent = "Đang xử lý…"; $("err").textContent = "";
+  try {
+    const data = await post("/api/analyze", { text });
+    lastText = text;
+    player.pause(); player.hidden = true; player.removeAttribute("src");
+    render(data);
+  } catch (e) {
+    $("err").textContent = e.message;
+  } finally {
+    $("go").disabled = false; $("go").textContent = "Phiên âm & dịch";
+  }
+}
+
+$("go").onclick = go;
+$("read").onclick = readAll;
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.altKey) { e.preventDefault(); readAll(); } });
+try { $("doTranslate").checked = localStorage.getItem("doTranslate") !== "0"; } catch {}
+$("doTranslate").onchange = () => {
+  try { localStorage.setItem("doTranslate", $("doTranslate").checked ? "1" : "0"); } catch {}
+};
+$("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) go(); });
+$("speed").oninput = () => { $("speedVal").textContent = parseFloat($("speed").value).toFixed(2) + "×"; };
+
+fetch("/api/voices").then(r => r.json()).then(({ default: def, voices }) => {
+  for (const [id, name] of Object.entries(voices)) {
+    const o = new Option(name, id, id === def, id === def);
+    $("voice").append(o);
+  }
+});
+</script>
+</body>
+</html>
